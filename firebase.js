@@ -3,13 +3,15 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
-  apiKey: "PASTE_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.appspot.com",
-  messagingSenderId: "PASTE_MESSAGING_SENDER_ID",
-  appId: "PASTE_APP_ID"
+  apiKey: "AIzaSyAWB7RdkvI6sRvRCgqgZYVJ5Q_eMXtLqAM",
+  authDomain: "kenya-springs-production.firebaseapp.com",
+  projectId: "kenya-springs-production",
+  storageBucket: "kenya-springs-production.firebasestorage.app",
+  messagingSenderId: "583427444442",
+  appId: "1:583427444442:web:91cc938bfaf0562787dfe3",
+  measurementId: "G-T3R8KPSBE5"
 };
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
