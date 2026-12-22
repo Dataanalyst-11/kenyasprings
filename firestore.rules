@@ -23,6 +23,11 @@ service cloud.firestore {
       allow create: if allowed("record_hourly");
       allow update, delete: if allowed("edit_production");
     }
+    match /expressway_orders/{id} {
+      allow read: if allowed("view_dashboard") || allowed("view_reports") || allowed("create_custom");
+      allow create: if allowed("create_custom");
+      allow update, delete: if allowed("edit_targets") || allowed("edit_production");
+    }
     match /custom_production/{id} {
       allow read: if allowed("view_dashboard") || allowed("view_reports") || allowed("create_custom");
       allow create: if allowed("create_custom");
