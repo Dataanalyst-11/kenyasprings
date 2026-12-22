@@ -19,7 +19,7 @@ service cloud.firestore {
       allow update, delete: if allowed("edit_schedule") || allowed("edit_targets");
     }
     match /hourly_entries/{id} {
-      allow read: if allowed("view_dashboard") || allowed("view_reports") || allowed("record_hourly");
+      allow read: if allowed("view_dashboard") || allowed("view_reports") || allowed("record_hourly") || allowed("view_hourly");
       allow create: if allowed("record_hourly");
       allow update, delete: if allowed("edit_production");
     }
