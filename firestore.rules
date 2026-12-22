@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function userDoc() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isAdmin() { return signedIn() && userDoc().role == "Admin"; }
+    function allowed(permission) {
+      return signedIn() && (isAdmin() || userDoc().permissions[permission] == true);
+    }
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || allowed("manage_users"));
+      allow create: if signedIn() && allowed("manage_users");
+      allow update: if signedIn() && (request.auth.uid == uid || allowed("manage_users"));
+      allow delete: if allowed("manage_users");
+    }
+    match /production_plans/{id} {
+      allow read: if allowed("view_dashboard") || allowed("view_schedule");
+      allow create: if allowed("create_batches");
+      allow update, delete: if allowed("edit_schedule") || allowed("edit_targets");
+    }
+    match /hourly_entries/{id} {
+      allow read: if allowed("view_dashboard") || allowed("view_reports") || allowed("record_hourly");
+      allow create: if allowed("record_hourly");
+      allow update, delete: if allowed("edit_production");
+    }
+    match /custom_production/{id} {
+      allow read: if allowed("view_dashboard") || allowed("view_reports") || allowed("create_custom");
+      allow create: if allowed("create_custom");
+      allow update, delete: if allowed("edit_targets") || allowed("edit_production");
+    }
+  }
+}

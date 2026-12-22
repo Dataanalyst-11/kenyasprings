@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Kenya Springs | Production Monitor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="loginView" class="login-wrap">
+    <div class="login-card">
+      <div class="brand-mark">KS</div><p class="eyebrow">KENYA SPRINGS LIMITED</p>
+      <h1>Production Monitor</h1><p class="muted">Sign in to manage production performance.</p>
+      <form id="loginForm"><label>Email</label><input id="email" type="email" required placeholder="name@company.com">
+      <label>Password</label><input id="password" type="password" required placeholder="Your password">
+      <button class="primary full" type="submit">Sign in</button><p id="loginError" class="error"></p></form>
+    </div>
+  </div>
+  <div id="appView" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark small">KS</div><div><b>KENYA SPRINGS</b><small>PRODUCTION MONITOR</small></div></div>
+      <nav id="nav">
+        <button class="nav-link active" data-page="dashboard">◫ <span>Dashboard</span></button>
+        <button class="nav-link" data-page="tasker">▤ <span>Daily Tasker</span></button>
+        <button class="nav-link" data-page="hourly">◷ <span>Hourly Production</span></button>
+        <button class="nav-link" data-page="schedule">▦ <span>Monthly Schedule</span></button>
+        <button class="nav-link" data-page="custom">＋ <span>Custom Production</span></button>
+        <button class="nav-link" data-page="reports">▥ <span>Reports</span></button>
+        <button class="nav-link admin-only" data-page="admin">⚙ <span>Administration</span></button>
+      </nav>
+      <div class="side-bottom"><div class="user-chip"><div class="avatar" id="avatar">U</div><div><b id="userName">User</b><small id="userRole">User</small></div></div><button id="logoutBtn" class="logout">Sign out ↗</button></div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><div><p class="eyebrow">KENYA SPRINGS LIMITED</p><h2 id="pageTitle">Production overview</h2></div><div class="top-actions"><span class="live-dot">● Live workspace</span><input id="globalDate" type="date"></div></header>
+      <section id="pageContent"></section>
+      <footer>Kenya Springs Production Monitor <span>•</span> Operational workspace</footer>
+    </main>
+  </div>
+  <div id="toast" class="toast"></div>
+  <script type="module" src="app.js"></script>
+</body></html>
