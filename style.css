@@ -8,3 +8,32 @@ html,body{height:100%;overflow:hidden}.app-shell{height:100vh;min-height:0;overf
 
 /* Hourly categories, date filters and end-of-day category summaries */
 .section-actions,.date-filter{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.date-filter input{width:155px}.category-picker{margin:18px 0 8px;border:1px solid var(--line);border-radius:10px;background:#f8fcfd;padding:12px 14px}.category-picker summary{cursor:pointer;color:var(--navy);font-weight:700;font-size:12px}.category-picker>div{padding-top:8px}.category-picker select{max-width:360px}.category-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 9px}.category-heading h4,.report-subhead{margin:0;color:var(--navy)}.category-report-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:15px 0 24px}.category-report{border:1px solid var(--line);border-radius:12px;padding:15px;background:#f8fcfd}.category-report span,.category-report small{display:block;color:var(--muted);font-size:11px}.category-report strong{display:block;font:800 24px Manrope;color:var(--navy);margin:8px 0}.report-subhead{margin:22px 0 9px}.category-block{margin:15px 0 22px}.category-block .hour-table{min-width:1180px}@media(max-width:700px){.category-report-grid{grid-template-columns:1fr}.section-actions{align-items:flex-start;flex-direction:column}.date-filter{width:100%}.category-heading{align-items:flex-start;flex-direction:column}}
+
+
+/* Sky-blue drinking-water dashboard palette */
+:root{--navy:#14233d;--blue:#2169f3;--aqua:#20bfd0;--ice:#e8f7ff;--ink:#17364b;--muted:#678398;--line:#d7eaf3;--bg:#edf8ff;--teal:#159b83}
+body{background:linear-gradient(135deg,#edf8ff 0%,#e4f5ff 48%,#f4fbff 100%)}
+.main{background:transparent}
+.sidebar{background:linear-gradient(180deg,#073b5a 0%,#075b80 58%,#087da0 100%)}
+.brand-mark{background:linear-gradient(135deg,#0879a6,#48c9e3)}
+.avatar{background:#8de3f3}
+.eyebrow{color:#1689b8}
+.primary{background:#0877a5}.primary:hover{background:#075b80}
+.metric-grid{display:none}
+.water-metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 28px}
+.water-metric{position:relative;isolation:isolate;overflow:hidden;min-height:105px;padding:17px 18px;border-radius:12px;color:#fff;box-shadow:0 5px 15px #164a6818}
+.water-metric::after{content:"";position:absolute;z-index:-1;right:-13px;bottom:-37px;width:105px;height:105px;background:#ffffff20;transform:rotate(45deg);border-radius:8px}
+.water-metric span{display:block;max-width:94%;font-size:10px;line-height:1.45;font-weight:800;text-transform:uppercase;letter-spacing:.12px}
+.water-metric strong{display:block;margin:9px 0 3px;font:800 27px Manrope,sans-serif;line-height:1.05}
+.water-metric small{display:block;font-size:10px;opacity:.78}
+.water-total{background:linear-gradient(120deg,#14233d,#1c3152)}
+.water-blue{background:linear-gradient(120deg,#2169f3,#287bf7)}
+.water-cyan{background:linear-gradient(120deg,#19b7c8,#20c5d0);color:#07374b}
+.water-purple{background:linear-gradient(120deg,#8050e8,#8d5bea)}
+.water-orange{background:linear-gradient(120deg,#ff743d,#ff8751);color:#542b1c}
+.water-pink{background:linear-gradient(120deg,#e83d88,#ef4b9a)}
+.water-green{background:linear-gradient(120deg,#12a77f,#18b58d)}
+.panel{border-color:#d9edf6;box-shadow:0 7px 22px #0b5b7c0b}
+th{background:#eaf7fd;color:#3d687e}
+@media(max-width:1050px){.water-metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){.water-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.water-metric{min-height:100px;padding:13px}.water-metric strong{font-size:23px}.water-metric span{font-size:9px}}
