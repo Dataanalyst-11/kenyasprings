@@ -5,7 +5,11 @@ Static HTML/CSS/JavaScript app using Firebase Authentication and Cloud Firestore
 ## Included
 - Sign-in screen
 - Dashboard and Daily Tasker
-- Incremental hourly production entries (each timestamp is added to the day's total)
+- Confirmed hourly production entries with Standard, Expressway Orders and Customized orders categories; explicit zero entry required per SKU
+- Hourly matrix viewing can be granted separately from hourly entry permission
+- Daily Tasker and hourly matrix Today / Custom date filters
+- End-of-day category summaries with SKU-level totals
+- Expressway Lounge case targets can be edited by users with edit-target permission
 - SKU-specific units: 10LTR and 20LTR in Pieces; the other four SKUs in Bales
 - Daily standard plan entry
 - Custom demand-based production
@@ -33,6 +37,7 @@ Static HTML/CSS/JavaScript app using Firebase Authentication and Cloud Firestore
        "create_batches": true,
        "edit_targets": true,
        "record_hourly": true,
+       "view_hourly": true,
        "edit_production": true,
        "create_custom": true,
        "view_reports": true,
