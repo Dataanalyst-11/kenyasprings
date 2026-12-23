@@ -39,8 +39,8 @@ function stopDataListeners(){
  dataUnsubscribers=[];activeDataKey="";
 }
 function loadData(){
- const allowPlans=can("view_dashboard")||can("view_schedule")||can("view_reports")||can("edit_schedule")||can("delete_schedule");
- const allowHourly=can("view_dashboard")||can("view_hourly")||can("view_reports");
+ const allowPlans=can("view_schedule")||can("view_reports")||can("edit_schedule")||can("delete_schedule");
+ const allowHourly=can("view_hourly")||can("view_reports");
  const allowCustom=can("view_custom")||can("view_reports");
  const allowExpressway=can("view_expressway")||can("edit_targets")||can("view_reports");
  const dateStart=activeDateStart(),dateEnd=activeDateEnd();
@@ -115,7 +115,7 @@ function dashboard(){
  ${activeSKUS().map(s=>`<article class="water-metric ${cardClasses[s.code]}"><span>${esc(s.name)}</span><strong>${fmt(achievedTotal(s.code))}</strong><small>${esc(s.unit)} produced</small></article>`).join("")}
  </div>
  <div class="section-head"><div><p class="eyebrow">SKU PERFORMANCE</p><h3>Daily production position</h3></div><button class="secondary" data-go="tasker">Open daily tasker →</button></div>${skuTable()}
- <div class="panel"><div class="section-head"><div><p class="eyebrow">LATEST ACTIVITY</p><h3>Hourly production entries</h3></div><button class="secondary" data-go="hourly">View hourly log</button></div>${hourly.length?hourlyTable(hourly.slice(-5).reverse()):empty("No hourly production has been recorded for this date.")}</div>`;
+ <div class="panel"><div class="section-head"><div><p class="eyebrow">LATEST ACTIVITY</p><h3>Hourly production entries</h3></div><button class="secondary" data-go="hourly">View hourly log</button></div>${hourly.length?hourlyTable([...hourly].reverse()):empty("No hourly production has been recorded for this date.")}</div>`;
 }
 function skuTable(){return `<div class="table-wrap"><table><thead><tr><th>Batch No.</th><th>SKU</th><th>Target</th><th>Achieved</th><th>Variance</th><th>Status</th></tr></thead><tbody>${activeSKUS().map(s=>{let t=planTotal(s.code),a=achievedTotal(s.code),v=a-t;return `<tr><td><b>${s.code}</b></td><td>${s.name}<small class="sub">${s.unit}</small></td><td>${fmt(t)}</td><td><b>${fmt(a)}</b></td><td class="${v>=0?"good":"bad"}">${v>0?"+":""}${fmt(v)}</td><td><span class="status ${status(a,t).toLowerCase().replace(" ","-")}">${status(a,t)}</span></td></tr>`}).join("")}</tbody></table></div>`;}
 function scheduleRecordsMarkup(rows){if(!rows.length)return empty("No scheduled plans for this period.");return `<div class="table-wrap"><table><thead><tr><th>Date</th><th>SKU / Product</th><th>Order type</th><th>Planned target</th><th>Unit</th>${can("edit_schedule")||can("delete_schedule")?"<th>Actions</th>":""}</tr></thead><tbody>${rows.slice().sort((a,b)=>(a.date||"").localeCompare(b.date||"")).map(r=>{const sku=activeSKUS().find(x=>x.code===r.sku);return `<tr><td>${esc(r.date||"")}</td><td><b>${esc(r.sku||"")}</b><small class="sub">${esc(sku?.name||"Unknown SKU")}</small></td><td>${esc(r.type||"standard")}</td><td>${fmt(r.target)}</td><td>${esc(sku?.unit||"—")}</td>${can("edit_schedule")||can("delete_schedule")?`<td>${can("edit_schedule")?`<button class="secondary" type="button" data-edit-plan="${esc(r.id)}">Edit</button> `:""}${can("delete_schedule")?`<button class="danger" type="button" data-delete-plan="${esc(r.id)}">Delete</button>`:""}</td>`:""}</tr>`}).join("")}</tbody></table></div>`;}
@@ -227,7 +227,7 @@ async function refresh(){
 }
 function pageAllowed(p){return ({dashboard:can("view_dashboard"),tasker:can("view_schedule")||can("view_dashboard"),hourly:can("view_hourly")||can("record_hourly"),schedule:can("view_schedule"),custom:can("view_custom")||can("create_custom"),expressway:can("view_expressway")||can("create_expressway")||can("edit_targets"),reports:can("view_reports"),admin:can("manage_users")})[p]===true;}
 function applyNavigationPermissions(){document.querySelectorAll(".nav-link[data-page]").forEach(b=>{const allowed=pageAllowed(b.dataset.page);b.classList.toggle("hidden",!allowed);b.setAttribute("aria-hidden",String(!allowed));});}
-async function go(p){if(!pageAllowed(p)){toast("This section is not included in your access permissions.");return;}page=p;if(p==="admin")await loadUserDirectory();await refresh();}
+async function go(p){if(!pageAllowed(p)){toast("This section is not included in your access permissions.");return;}page=p;if(p==="admin")await loadUserDirectory();render();}
 $("nav").addEventListener("click",e=>{let b=e.target.closest("[data-page]");if(b)go(b.dataset.page)});
 $("globalDate").value=selectedDate;$("globalDate").addEventListener("change",async e=>{selectedDate=e.target.value||localDate();await refresh();});
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginError").textContent="";try{await signInWithEmailAndPassword(auth,$("email").value,$("password").value);}catch(err){$("loginError").textContent=err.message;}});
