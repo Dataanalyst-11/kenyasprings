@@ -35,29 +35,38 @@ service cloud.firestore {
     match /users/{uid} {
       // Listing and managing profiles is reserved for the Admin role.
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
-      allow create, update, delete: if isAdmin();
+      // The app may create ordinary staff profiles only. Admin accounts are provisioned
+      // out-of-band and are immutable through the ordinary user-management interface.
+      allow create: if isAdmin() &&
+        request.resource.data.role != 'Admin' &&
+        request.resource.data.role != 'admin';
+      allow update: if isAdmin() &&
+        resource.data.role != 'Admin' && resource.data.role != 'admin' &&
+        request.resource.data.role != 'Admin' && request.resource.data.role != 'admin';
+      allow delete: if isAdmin() &&
+        resource.data.role != 'Admin' && resource.data.role != 'admin';
     }
 
     match /production_plans/{id} {
-      allow read: if allowed('view_dashboard') || allowed('view_schedule');
+      allow read: if allowed('view_schedule') || allowed('view_reports');
       allow create: if allowed('create_batches');
       allow update, delete: if allowed('edit_schedule') || allowed('edit_targets');
     }
 
     match /hourly_entries/{id} {
-      allow read: if allowed('view_dashboard') || allowed('view_reports') || allowed('record_hourly') || allowed('view_hourly');
+      allow read: if allowed('view_hourly') || allowed('view_reports');
       allow create: if allowed('record_hourly');
       allow update, delete: if allowed('edit_production');
     }
 
     match /expressway_orders/{id} {
-      allow read: if allowed('view_dashboard') || allowed('view_reports') || allowed('create_custom') || allowed('edit_targets');
-      allow create: if allowed('create_custom');
+      allow read: if allowed('view_expressway') || allowed('view_reports') || allowed('edit_targets');
+      allow create: if allowed('create_expressway');
       allow update, delete: if allowed('edit_targets') || allowed('edit_production');
     }
 
     match /custom_production/{id} {
-      allow read: if allowed('view_dashboard') || allowed('view_reports') || allowed('create_custom');
+      allow read: if allowed('view_custom') || allowed('view_reports');
       allow create: if allowed('create_custom');
       allow update, delete: if allowed('edit_targets') || allowed('edit_production');
     }
