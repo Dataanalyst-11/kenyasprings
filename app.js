@@ -39,8 +39,8 @@ function stopDataListeners(){
  dataUnsubscribers=[];activeDataKey="";
 }
 function loadData(){
- const allowPlans=can("view_schedule")||can("view_reports")||can("edit_schedule")||can("delete_schedule");
- const allowHourly=can("view_hourly")||can("view_reports");
+ const allowPlans=can("view_dashboard")||can("view_schedule")||can("view_reports")||can("edit_schedule")||can("delete_schedule");
+ const allowHourly=can("view_dashboard")||can("view_hourly")||can("view_reports");
  const allowCustom=can("view_custom")||can("view_reports");
  const allowExpressway=can("view_expressway")||can("edit_targets")||can("view_reports");
  const dateStart=activeDateStart(),dateEnd=activeDateEnd();
