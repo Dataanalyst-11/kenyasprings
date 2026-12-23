@@ -227,7 +227,7 @@ async function refresh(){
 }
 function pageAllowed(p){return ({dashboard:can("view_dashboard"),tasker:can("view_schedule")||can("view_dashboard"),hourly:can("view_hourly")||can("record_hourly"),schedule:can("view_schedule"),custom:can("view_custom")||can("create_custom"),expressway:can("view_expressway")||can("create_expressway")||can("edit_targets"),reports:can("view_reports"),admin:can("manage_users")})[p]===true;}
 function applyNavigationPermissions(){document.querySelectorAll(".nav-link[data-page]").forEach(b=>{const allowed=pageAllowed(b.dataset.page);b.classList.toggle("hidden",!allowed);b.setAttribute("aria-hidden",String(!allowed));});}
-async function go(p){if(!pageAllowed(p)){toast("This section is not included in your access permissions.");return;}page=p;if(p==="admin")await loadUserDirectory();render();}
+async function go(p){if(!pageAllowed(p)){toast("This section is not included in your access permissions.");return;}page=p;if(p==="admin")await loadUserDirectory();await refresh();}
 $("nav").addEventListener("click",e=>{let b=e.target.closest("[data-page]");if(b)go(b.dataset.page)});
 $("globalDate").value=selectedDate;$("globalDate").addEventListener("change",async e=>{selectedDate=e.target.value||localDate();await refresh();});
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginError").textContent="";try{await signInWithEmailAndPassword(auth,$("email").value,$("password").value);}catch(err){$("loginError").textContent=err.message;}});
