@@ -48,9 +48,10 @@ service cloud.firestore {
     }
 
     match /production_plans/{id} {
-      allow read: if allowed('view_schedule') || allowed('view_reports');
+      allow read: if allowed('view_schedule') || allowed('view_reports') || allowed('edit_schedule') || allowed('delete_schedule');
       allow create: if allowed('create_batches');
-      allow update, delete: if allowed('edit_schedule') || allowed('edit_targets');
+      allow update: if allowed('edit_schedule') || allowed('edit_targets');
+      allow delete: if allowed('delete_schedule');
     }
 
     match /hourly_entries/{id} {
