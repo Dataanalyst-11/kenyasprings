@@ -6,15 +6,13 @@ service cloud.firestore {
     }
 
     function profilePath(uid) {
-      return /databases/$(database)/documents/users/$(uid);
+      return /databases/$(database)/documents/users/$(request.auth.uid);
     }
 
     function hasProfile() {
       return signedIn() && exists(profilePath(request.auth.uid));
     }
 
-    // Only the explicitly designated Admin role is a system administrator.
-    // Manager and Supervisor roles never receive administrator access implicitly.
     function isAdmin() {
       return hasProfile() &&
         (get(profilePath(request.auth.uid)).data.role == 'Admin' ||
@@ -33,10 +31,7 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      // Listing and managing profiles is reserved for the Admin role.
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
-      // The app may create ordinary staff profiles only. Admin accounts are provisioned
-      // out-of-band and are immutable through the ordinary user-management interface.
       allow create: if isAdmin() &&
         request.resource.data.role != 'Admin' &&
         request.resource.data.role != 'admin';
@@ -48,14 +43,17 @@ service cloud.firestore {
     }
 
     match /production_plans/{id} {
-      allow read: if allowed('view_schedule') || allowed('view_reports') || allowed('edit_schedule') || allowed('delete_schedule');
+      // Dashboard viewers need read access for the overview's SKU performance.
+      allow read: if allowed('view_dashboard') || allowed('view_schedule') ||
+        allowed('view_reports') || allowed('edit_schedule') || allowed('delete_schedule');
       allow create: if allowed('create_batches');
       allow update: if allowed('edit_schedule') || allowed('edit_targets');
       allow delete: if allowed('delete_schedule');
     }
 
     match /hourly_entries/{id} {
-      allow read: if allowed('view_hourly') || allowed('view_reports');
+      // Dashboard viewers need read access for live totals and latest activity.
+      allow read: if allowed('view_dashboard') || allowed('view_hourly') || allowed('view_reports');
       allow create: if allowed('record_hourly');
       allow update, delete: if allowed('edit_production');
     }
@@ -67,7 +65,7 @@ service cloud.firestore {
     }
 
     match /custom_production/{id} {
-      allow read: if allowed('view_custom') || allowed('view_reports');
+      allow read: if allowed('view_custom') || allowed('view_reports') || allowed('view_dashboard');
       allow create: if allowed('create_custom');
       allow update, delete: if allowed('edit_targets') || allowed('edit_production');
     }
