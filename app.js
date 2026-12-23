@@ -12,7 +12,7 @@ const SKUS = [
 ];
 const PERMS = ["view_dashboard","view_schedule","edit_schedule","create_batches","edit_targets","record_hourly","view_hourly","edit_production","create_custom","view_reports","export_reports","manage_users"];
 const LABELS = {view_dashboard:"View dashboard",view_schedule:"View monthly schedule",edit_schedule:"Edit monthly schedule",create_batches:"Create scheduled batches",edit_targets:"Edit production targets",record_hourly:"Record hourly production",view_hourly:"View hourly production matrix",edit_production:"Edit production records",create_custom:"Create custom production",view_reports:"View reports",export_reports:"Export reports",manage_users:"Manage users & permissions"};
-let currentUser=null, profile=null, page="dashboard", selectedDate=localDate(), schedules=[], hourly=[], custom=[], expressway=[], allUsers=[];
+let currentUser=null, profile=null, page="dashboard", selectedDate=localDate(), schedules=[], hourly=[], custom=[], expressway=[], allUsers=[], dataLoadErrors=[], usersLoadError="";
 const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function localDate(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
 function isAdminProfile(p=profile){return ["admin"].includes(String(p?.role||"").trim().toLowerCase());}
