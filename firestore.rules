@@ -1,37 +1,65 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
-    function userDoc() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
-    function isAdmin() { return signedIn() && userDoc().role == "Admin"; }
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profilePath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function hasProfile() {
+      return signedIn() && exists(profilePath(request.auth.uid));
+    }
+
+    // Only the explicitly designated Admin role is a system administrator.
+    // Manager and Supervisor roles never receive administrator access implicitly.
+    function isAdmin() {
+      return hasProfile() &&
+        (get(profilePath(request.auth.uid)).data.role == 'Admin' ||
+         get(profilePath(request.auth.uid)).data.role == 'admin');
+    }
+
+    function hasPermission(permission) {
+      return hasProfile() &&
+        get(profilePath(request.auth.uid)).data.permissions is map &&
+        permission in get(profilePath(request.auth.uid)).data.permissions &&
+        get(profilePath(request.auth.uid)).data.permissions[permission] == true;
+    }
+
     function allowed(permission) {
-      return signedIn() && (isAdmin() || userDoc().permissions[permission] == true);
+      return isAdmin() || hasPermission(permission);
     }
+
     match /users/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || allowed("manage_users"));
-      allow create: if signedIn() && allowed("manage_users");
-      allow update: if signedIn() && (request.auth.uid == uid || allowed("manage_users"));
-      allow delete: if allowed("manage_users");
+      // Listing and managing profiles is reserved for the Admin role.
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update, delete: if isAdmin();
     }
+
     match /production_plans/{id} {
-      allow read: if allowed("view_dashboard") || allowed("view_schedule");
-      allow create: if allowed("create_batches");
-      allow update, delete: if allowed("edit_schedule") || allowed("edit_targets");
+      allow read: if allowed('view_dashboard') || allowed('view_schedule');
+      allow create: if allowed('create_batches');
+      allow update, delete: if allowed('edit_schedule') || allowed('edit_targets');
     }
+
     match /hourly_entries/{id} {
-      allow read: if allowed("view_dashboard") || allowed("view_reports") || allowed("record_hourly") || allowed("view_hourly");
-      allow create: if allowed("record_hourly");
-      allow update, delete: if allowed("edit_production");
+      allow read: if allowed('view_dashboard') || allowed('view_reports') || allowed('record_hourly') || allowed('view_hourly');
+      allow create: if allowed('record_hourly');
+      allow update, delete: if allowed('edit_production');
     }
+
     match /expressway_orders/{id} {
-      allow read: if allowed("view_dashboard") || allowed("view_reports") || allowed("create_custom");
-      allow create: if allowed("create_custom");
-      allow update, delete: if allowed("edit_targets") || allowed("edit_production");
+      allow read: if allowed('view_dashboard') || allowed('view_reports') || allowed('create_custom') || allowed('edit_targets');
+      allow create: if allowed('create_custom');
+      allow update, delete: if allowed('edit_targets') || allowed('edit_production');
     }
+
     match /custom_production/{id} {
-      allow read: if allowed("view_dashboard") || allowed("view_reports") || allowed("create_custom");
-      allow create: if allowed("create_custom");
-      allow update, delete: if allowed("edit_targets") || allowed("edit_production");
+      allow read: if allowed('view_dashboard') || allowed('view_reports') || allowed('create_custom');
+      allow create: if allowed('create_custom');
+      allow update, delete: if allowed('edit_targets') || allowed('edit_production');
     }
   }
 }
