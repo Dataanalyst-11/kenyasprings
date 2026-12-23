@@ -1,6 +1,6 @@
 import { auth, db, firebaseConfig } from "./firebase.js";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, query, where, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, query, where, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const SKUS = [
  {code:"ITM10392",name:"KENYA SPRINGS 10LTR DRINKING WATER",unit:"Pieces"},
@@ -13,8 +13,14 @@ const SKUS = [
 const PERMS = ["view_dashboard","view_schedule","edit_schedule","delete_schedule","create_batches","edit_targets","record_hourly","view_hourly","edit_production","view_custom","create_custom","view_expressway","create_expressway","view_reports","export_reports","manage_users"];
 const LABELS = {view_dashboard:"View dashboard",view_schedule:"View monthly schedule",edit_schedule:"Edit planned SKU, date & target",delete_schedule:"Delete scheduled plans",create_batches:"Create scheduled batches",edit_targets:"Edit production targets",record_hourly:"Record hourly production",view_hourly:"View hourly production matrix",edit_production:"Edit production records",view_custom:"View customized production",create_custom:"Create customized production",view_expressway:"View Expressway Lounge orders",create_expressway:"Create Expressway orders",view_reports:"View reports",export_reports:"Export reports",manage_users:"Manage users & permissions"};
 let currentUser=null, profile=null, page="dashboard", selectedDate=localDate(), schedules=[], hourly=[], custom=[], expressway=[], allUsers=[], dataLoadErrors=[], usersLoadError="", editingUserId=null;
+let overviewDateMode="today", overviewRangeStart=localDate(), overviewRangeEnd=localDate();
+let dataUnsubscribers=[], activeDataKey="", dataSubscriptionGeneration=0;
 const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function localDate(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;}
+function overviewUsesRange(){return page==="dashboard"&&overviewDateMode==="range";}
+function activeDateStart(){return overviewUsesRange()?overviewRangeStart:selectedDate;}
+function activeDateEnd(){return overviewUsesRange()?overviewRangeEnd:selectedDate;}
+function dateIsInOverviewPeriod(date){return !overviewUsesRange()||(date>=overviewRangeStart&&date<=overviewRangeEnd);}
 function isAdminProfile(p=profile){return ["admin"].includes(String(p?.role||"").trim().toLowerCase());}
 function can(p){if(p==="manage_users")return isAdminProfile();return isAdminProfile() || profile?.permissions?.[p]===true;}
 function toast(msg){$("toast").textContent=msg;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2600);}
@@ -27,33 +33,49 @@ function activeSKUS(){
 }
 function skuOptions(){const rows=activeSKUS();return rows.length?rows.map(s=>`<option value="${s.code}">${s.code} — ${esc(s.name)} (${esc(s.unit)})</option>`).join(""):`<option value="">No products found in the loaded production schedule</option>`;}
 function status(a,t){return a>=t&&t>0?"Completed":a>0?"In Progress":"Pending";}
-async function loadData(){
- // Request only collections the administrator has granted this user permission to view.
- const requests=[];
+function stopDataListeners(){
+ dataSubscriptionGeneration++;
+ dataUnsubscribers.forEach(unsubscribe=>{try{unsubscribe();}catch(_){}});
+ dataUnsubscribers=[];activeDataKey="";
+}
+function loadData(){
  const allowPlans=can("view_schedule")||can("view_reports")||can("edit_schedule")||can("delete_schedule");
  const allowHourly=can("view_hourly")||can("view_reports");
  const allowCustom=can("view_custom")||can("view_reports");
  const allowExpressway=can("view_expressway")||can("edit_targets")||can("view_reports");
+ const dateStart=activeDateStart(),dateEnd=activeDateEnd();
+ const key=[page,dateStart,dateEnd,overviewDateMode,allowPlans,allowHourly,allowCustom,allowExpressway].join("|");
+ if(key===activeDataKey)return;
+ stopDataListeners();activeDataKey=key;
+ const generation=dataSubscriptionGeneration;
  schedules=[];hourly=[];custom=[];expressway=[];dataLoadErrors=[];
- if(allowPlans)requests.push(["production_plans",()=>getDocs(query(collection(db,"production_plans"),where("date",">=",selectedDate.slice(0,7)+"-01"),where("date","<=",selectedDate.slice(0,7)+"-31")))]);
- if(allowHourly)requests.push(["hourly_entries",()=>getDocs(query(collection(db,"hourly_entries"),where("date","==",selectedDate),orderBy("timestamp","asc")))]);
- if(allowCustom)requests.push(["custom_production",()=>getDocs(query(collection(db,"custom_production"),where("date","==",selectedDate)))]);
- if(allowExpressway)requests.push(["expressway_orders",()=>getDocs(query(collection(db,"expressway_orders"),where("date","==",selectedDate)))]);
- const results=await Promise.allSettled(requests.map(([,run])=>run()));
- results.forEach((result,i)=>{
-  const name=requests[i][0];
-  if(result.status==="rejected"){
-   dataLoadErrors.push({name,error:result.reason?.code||result.reason?.message||"Unable to load data"});
-   console.error(`[Kenya Springs] Failed to load ${name}:`,result.reason);return;
-  }
-  const rows=result.value.docs.map(v=>({id:v.id,...v.data()}));
-  if(name==="production_plans")schedules=rows;
-  if(name==="hourly_entries")hourly=rows;
-  if(name==="custom_production")custom=rows;
-  if(name==="expressway_orders")expressway=rows;
+ const sources=[];
+ if(allowPlans)sources.push(["production_plans",overviewUsesRange()?query(collection(db,"production_plans"),where("date",">=",dateStart),where("date","<=",dateEnd)):query(collection(db,"production_plans"),where("date",">=",selectedDate.slice(0,7)+"-01"),where("date","<=",selectedDate.slice(0,7)+"-31"))]);
+ if(allowHourly)sources.push(["hourly_entries",overviewUsesRange()?query(collection(db,"hourly_entries"),where("date",">=",dateStart),where("date","<=",dateEnd)):query(collection(db,"hourly_entries"),where("date","==",selectedDate),orderBy("timestamp","asc"))]);
+ if(allowCustom)sources.push(["custom_production",overviewUsesRange()?query(collection(db,"custom_production"),where("date",">=",dateStart),where("date","<=",dateEnd)):query(collection(db,"custom_production"),where("date","==",selectedDate))]);
+ if(allowExpressway)sources.push(["expressway_orders",overviewUsesRange()?query(collection(db,"expressway_orders"),where("date",">=",dateStart),where("date","<=",dateEnd)):query(collection(db,"expressway_orders"),where("date","==",selectedDate))]);
+ sources.forEach(([name,ref])=>{
+  const unsubscribe=onSnapshot(ref,snap=>{
+   if(generation!==dataSubscriptionGeneration)return;
+   const rows=snap.docs.map(v=>({id:v.id,...v.data()}));
+   if(name==="hourly_entries")rows.sort((a,b)=>String(a.timestamp||"").localeCompare(String(b.timestamp||"")));
+   if(name==="production_plans")schedules=rows;
+   if(name==="hourly_entries")hourly=rows;
+   if(name==="custom_production")custom=rows;
+   if(name==="expressway_orders")expressway=rows;
+   dataLoadErrors=dataLoadErrors.filter(x=>x.name!==name);
+   render();
+  },err=>{
+   if(generation!==dataSubscriptionGeneration)return;
+   dataLoadErrors=dataLoadErrors.filter(x=>x.name!==name);
+   dataLoadErrors.push({name,error:err?.code||err?.message||"Unable to listen for updates"});
+   console.error(`[Kenya Springs] Live ${name} listener failed:`,err);
+   render();
+  });
+  dataUnsubscribers.push(unsubscribe);
  });
- return dataLoadErrors;
 }
+
 async function loadUserDirectory(){
  if(!can("manage_users")){allUsers=[];usersLoadError="Your account is not designated as an administrator.";return;}
  try{const snap=await getDocs(collection(db,"users"));allUsers=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.name||a.email||"").localeCompare(String(b.name||b.email||"")));usersLoadError="";}
@@ -61,13 +83,13 @@ async function loadUserDirectory(){
 }
 
 function totalFor(code){return hourly.filter(r=>(r.category||"Standard")!=="Expressway Orders").reduce((n,r)=>n+Number(r.quantities?.[code]||0),0);}
-function planTotal(code){return schedules.filter(x=>x.date===selectedDate&&x.sku===code).reduce((n,x)=>n+Number(x.target||0),0)+custom.filter(x=>x.sku===code).reduce((n,x)=>n+Number(x.target||0),0);}
+function planTotal(code){return schedules.filter(x=>(overviewUsesRange()?dateIsInOverviewPeriod(x.date):x.date===selectedDate)&&x.sku===code).reduce((n,x)=>n+Number(x.target||0),0)+custom.filter(x=>(overviewUsesRange()?dateIsInOverviewPeriod(x.date):x.date===selectedDate)&&x.sku===code).reduce((n,x)=>n+Number(x.target||0),0);}
 function expresswayTarget(code){return expressway.filter(x=>x.sku===code).reduce((n,x)=>n+Number(x.cases||0),0);}
 function expresswayTable(){return `<div class="table-wrap"><table><thead><tr><th>Client</th><th>SKU</th><th>Order quantity</th><th>Unit</th><th>Reference</th>${can("edit_targets")?"<th>Action</th>":""}</tr></thead><tbody>${expressway.map(x=>`<tr><td><b>Expressway Lounge</b></td><td>${activeSKUS().find(s=>s.code===x.sku)?.name||x.sku}</td><td>${fmt(x.cases)}</td><td>Cases</td><td>${esc(x.reference||"—")}</td>${can("edit_targets")?`<td><button class="secondary" type="button" data-edit-expressway="${x.id}">Edit target</button></td>`:""}</tr>`).join("")}</tbody></table></div>`;}
 function achievedTotal(code){return totalFor(code);}
 function categoryRows(category){return hourly.filter(r=>(r.category||"Standard")===category);}
 function categorySkuTotal(category,code){return categoryRows(category).reduce((n,r)=>n+Number(r.quantities?.[code]||0),0);}
-function categoryTarget(category,code){if(category==="Expressway Orders")return expresswayTarget(code);if(category==="Customized orders")return custom.filter(x=>x.sku===code).reduce((n,x)=>n+Number(x.target||0),0)+schedules.filter(x=>x.date===selectedDate&&x.sku===code&&String(x.type||"").toLowerCase()==="custom").reduce((n,x)=>n+Number(x.target||0),0);return schedules.filter(x=>x.date===selectedDate&&x.sku===code&&String(x.type||"standard").toLowerCase()==="standard").reduce((n,x)=>n+Number(x.target||0),0);}
+function categoryTarget(category,code){if(category==="Expressway Orders")return expresswayTarget(code);if(category==="Customized orders")return custom.filter(x=>(overviewUsesRange()?dateIsInOverviewPeriod(x.date):x.date===selectedDate)&&x.sku===code).reduce((n,x)=>n+Number(x.target||0),0)+schedules.filter(x=>(overviewUsesRange()?dateIsInOverviewPeriod(x.date):x.date===selectedDate)&&x.sku===code&&String(x.type||"").toLowerCase()==="custom").reduce((n,x)=>n+Number(x.target||0),0);return schedules.filter(x=>(overviewUsesRange()?dateIsInOverviewPeriod(x.date):x.date===selectedDate)&&x.sku===code&&String(x.type||"standard").toLowerCase()==="standard").reduce((n,x)=>n+Number(x.target||0),0);}
 function dateFilters(prefix){return `<div class="date-filter"><button type="button" class="secondary" data-date-today="${prefix}">Today</button><button type="button" class="secondary" data-date-custom="${prefix}">Custom</button><input class="date-custom-input hidden" id="${prefix}CustomDate" type="date" value="${selectedDate}" aria-label="Choose date"></div>`;}
 function render(){
  $("pageTitle").textContent=({dashboard:"Production overview",tasker:"Daily tasker",hourly:"Hourly production",schedule:"Monthly production schedule",custom:"Custom production",reports:"Production reports",admin:"Administration & permissions"})[page];
@@ -86,8 +108,9 @@ function render(){
 }
 function dashboard(){
  const actual=activeSKUS().reduce((n,s)=>n+achievedTotal(s.code),0);
+ const periodLabel=overviewUsesRange()?`${overviewRangeStart} to ${overviewRangeEnd}`:selectedDate;
  const cardClasses={ITM10339:"water-blue",ITM10338:"water-cyan",ITM10358:"water-purple",ITM10367:"water-orange",ITM10393:"water-pink",ITM10392:"water-green"};
- return `<div class="water-metric-grid" aria-label="Production totals by product">
+ return `<div class="section-head"><div><p class="eyebrow">OVERVIEW DATE FILTER</p><h3>${esc(periodLabel)}</h3></div><div class="section-actions"><button type="button" class="secondary" data-overview-today>Today</button><button type="button" class="secondary" data-overview-custom>Custom</button><button type="button" class="secondary" data-overview-range>Range</button></div></div><div id="overviewCustomWrap" class="${overviewDateMode==="custom"?"":"hidden"}"><label for="overviewCustomDate">Choose date</label><input id="overviewCustomDate" type="date" value="${esc(selectedDate)}"></div><div id="overviewRangeWrap" class="${overviewDateMode==="range"?"":"hidden"}"><div class="form-grid"><div><label for="overviewRangeStart">From</label><input id="overviewRangeStart" type="date" value="${esc(overviewRangeStart)}"></div><div><label for="overviewRangeEnd">To</label><input id="overviewRangeEnd" type="date" value="${esc(overviewRangeEnd)}"></div><div><button type="button" class="primary" id="applyOverviewRange">Apply range</button></div></div></div><div class="water-metric-grid" aria-label="Production totals by product">
  <article class="water-metric water-total"><span>Total production</span><strong>${fmt(actual)}</strong><small>Factory production output</small></article>
  ${activeSKUS().map(s=>`<article class="water-metric ${cardClasses[s.code]}"><span>${esc(s.name)}</span><strong>${fmt(achievedTotal(s.code))}</strong><small>${esc(s.unit)} produced</small></article>`).join("")}
  </div>
@@ -168,6 +191,11 @@ function bindScheduleRecordActions(){
 }
 function bindPage(){
  bindScheduleRecordActions();
+ document.querySelectorAll("[data-overview-today]").forEach(b=>b.onclick=async()=>{overviewDateMode="today";selectedDate=localDate();overviewRangeStart=selectedDate;overviewRangeEnd=selectedDate;$("globalDate").value=selectedDate;await refresh();});
+ document.querySelectorAll("[data-overview-custom]").forEach(b=>b.onclick=()=>{overviewDateMode="custom";$("overviewCustomWrap")?.classList.remove("hidden");$("overviewRangeWrap")?.classList.add("hidden");});
+ $("overviewCustomDate")?.addEventListener("change",async e=>{if(!e.target.value)return;overviewDateMode="custom";selectedDate=e.target.value;overviewRangeStart=selectedDate;overviewRangeEnd=selectedDate;$("globalDate").value=selectedDate;await refresh();});
+ document.querySelectorAll("[data-overview-range]").forEach(b=>b.onclick=()=>{overviewDateMode="range";$("overviewRangeWrap")?.classList.remove("hidden");$("overviewCustomWrap")?.classList.add("hidden");});
+ $("applyOverviewRange")?.addEventListener("click",async()=>{const start=$("overviewRangeStart")?.value,end=$("overviewRangeEnd")?.value;if(!start||!end){toast("Choose both start and end dates.");return;}if(start>end){toast("Start date must be on or before end date.");return;}overviewDateMode="range";overviewRangeStart=start;overviewRangeEnd=end;selectedDate=start;$("globalDate").value=start;await refresh();});
  document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
  document.querySelectorAll("[data-date-today]").forEach(b=>b.onclick=async()=>{selectedDate=localDate();$("globalDate").value=selectedDate;await refresh();});
  document.querySelectorAll("[data-date-custom]").forEach(b=>b.onclick=()=>{const input=$(`${b.dataset.dateCustom}CustomDate`);input.classList.toggle("hidden");input.focus();});
@@ -194,9 +222,8 @@ function bindPage(){
 }
 function exportCsv(){let rows=[["Category","Batch No","SKU","Unit","Target / Cases ordered","Hourly output","Variance"]];["Standard","Expressway Orders","Customized orders"].forEach(c=>activeSKUS().forEach(s=>{const target=categoryTarget(c,s.code),actual=categorySkuTotal(c,s.code);rows.push([c,s.code,s.name,c==="Expressway Orders"?"Cases":s.unit,target,actual,actual-target]);}));let csv=rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");let a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=`kenya-springs-production-${selectedDate}.csv`;a.click();URL.revokeObjectURL(a.href);}
 async function refresh(){
- const failed=await loadData();
+ loadData();
  render();
- if(failed.length)toast("Some information could not be loaded. Please refresh or try again.");
 }
 function pageAllowed(p){return ({dashboard:can("view_dashboard"),tasker:can("view_schedule")||can("view_dashboard"),hourly:can("view_hourly")||can("record_hourly"),schedule:can("view_schedule"),custom:can("view_custom")||can("create_custom"),expressway:can("view_expressway")||can("create_expressway")||can("edit_targets"),reports:can("view_reports"),admin:can("manage_users")})[p]===true;}
 function applyNavigationPermissions(){document.querySelectorAll(".nav-link[data-page]").forEach(b=>{const allowed=pageAllowed(b.dataset.page);b.classList.toggle("hidden",!allowed);b.setAttribute("aria-hidden",String(!allowed));});}
@@ -205,4 +232,4 @@ $("nav").addEventListener("click",e=>{let b=e.target.closest("[data-page]");if(b
 $("globalDate").value=selectedDate;$("globalDate").addEventListener("change",async e=>{selectedDate=e.target.value||localDate();await refresh();});
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginError").textContent="";try{await signInWithEmailAndPassword(auth,$("email").value,$("password").value);}catch(err){$("loginError").textContent=err.message;}});
 $("logoutBtn").onclick=()=>signOut(auth);
-onAuthStateChanged(auth,async user=>{currentUser=user;if(!user){$("loginView").classList.remove("hidden");$("appView").classList.add("hidden");return;}try{const snap=await getDoc(doc(db,"users",user.uid));if(!snap.exists()){await signOut(auth);$("loginError").textContent="Your user profile is not configured. Ask an administrator.";return;}profile=snap.data();if(!$(`[data-page="expressway"]`)){const b=document.createElement("button");b.className="nav-link";b.dataset.page="expressway";b.innerHTML="▣ <span>Expressway Orders</span>";$ ("nav").insertBefore(b,$("nav").querySelector(`[data-page="reports"]`));}$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");$("userName").textContent=profile.name||user.email;$("userRole").textContent=profile.role||"User";$("avatar").textContent=(profile.name||user.email).slice(0,1).toUpperCase();applyNavigationPermissions();if(!pageAllowed(page))page=can("view_dashboard")?"dashboard":can("view_schedule")?"tasker":can("view_hourly")||can("record_hourly")?"hourly":"dashboard";await refresh();}catch(err){operationError("Loading your account",err);}});
+onAuthStateChanged(auth,async user=>{currentUser=user;if(!user){stopDataListeners();schedules=[];hourly=[];custom=[];expressway=[];profile=null;$("loginView").classList.remove("hidden");$("appView").classList.add("hidden");return;}try{const snap=await getDoc(doc(db,"users",user.uid));if(!snap.exists()){stopDataListeners();await signOut(auth);$("loginError").textContent="Your user profile is not configured. Ask an administrator.";return;}profile=snap.data();if(!$(`[data-page="expressway"]`)){const b=document.createElement("button");b.className="nav-link";b.dataset.page="expressway";b.innerHTML="▣ <span>Expressway Orders</span>";$ ("nav").insertBefore(b,$("nav").querySelector(`[data-page="reports"]`));}$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");$("userName").textContent=profile.name||user.email;$("userRole").textContent=profile.role||"User";$("avatar").textContent=(profile.name||user.email).slice(0,1).toUpperCase();applyNavigationPermissions();if(!pageAllowed(page))page=can("view_dashboard")?"dashboard":can("view_schedule")?"tasker":can("view_hourly")||can("record_hourly")?"hourly":"dashboard";await refresh();}catch(err){operationError("Loading your account",err);}});
